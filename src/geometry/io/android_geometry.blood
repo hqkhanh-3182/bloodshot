@@ -1,0 +1,17 @@
+/// C entry point for the Android geometry runtime.
+namespace bloodshot.geometry
+
+@export("bs_android_triangle_count")
+pub fn android_triangle_count(data: [u8]) -> i32 {
+    let geometry = bloodshot.Geometry3D {}
+    let instances = try { geometry.glb_scene(data)? } catch {
+        bloodshot.Error { .. } => { return -1 }
+    }
+    let triangles = 0u64
+    for i in 0..instances.len() {
+        let span = instances[i].part.mesh.index.to_u64() * 4
+        triangles += geometry.spans[span + 3].to_u64() / 3
+    }
+    if triangles > 2147483647u64 { return -1 }
+    triangles.to_i32()
+}

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: ANDROID_NDK_HOME=… BLOOD_BIN=… $0 /path/to/jniLibs/arm64-v8a" >&2
+    exit 2
+fi
+mkdir -p "$1"
+destination="$(cd "$1" && pwd)"
+cd "$(dirname "$0")/.."
+
+: "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to an installed Android NDK}"
+case "$(uname -s)" in
+    Darwin) host=darwin-x86_64 ;;
+    Linux) host=linux-x86_64 ;;
+    *) echo "Build on macOS or Linux." >&2; exit 2 ;;
+esac
+export BLOOD_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android28-clang"
+compiler="${BLOOD_BIN:-blood}"
+build_dir=target/android
+mkdir -p "$build_dir"
+
+"$compiler" build bloodshot.geometry.android_triangle_count \
+    --target android-arm64 --emit cdylib \
+    --emit-header "$build_dir/bloodshot_geometry.h" \
+    -o "$build_dir/libbloodshot_geometry.so"
+"$BLOOD_CC" -std=c23 -Wall -Wextra -Werror -shared -Wl,--no-undefined \
+    -Wl,-soname,libbloodshot_android.so \
+    -I"$build_dir" -L"$build_dir" src/android/geometry_jni.c -lbloodshot_geometry \
+    -o "$build_dir/libbloodshot_android.so"
+
+cp "$build_dir/libbloodshot_geometry.so" "$build_dir/libbloodshot_android.so" "$destination/"

@@ -14,7 +14,7 @@ Package {
         Dep { name: "motion" }
     ]
     ffi: .Some { value: Ffi {
-        symbols: ["bloodshot_*"]
+        symbols: ["bloodshot_*", "bs_android_triangle_count"]
         linux: Link {
             c_sources: ["linux/canvas.c", "linux/layer.c", "linux/stamps.c", "linux/custom.c", "linux/text.c", "linux/outline.c", "linux/image.c", "linux/video.c", "linux/linear.c", "linux/linear_optical.c", "linux/linear_writer.c", "linux/linear_seq.c", "linux/exr.c", "linux/exr_decode.c", "linux/exr_plate.c", "linux/unsupported.c", "linux/plane.c", "linux/surface.c", "linux/cylinder.c", "linux/recovery.c",
                 "linux/fx_banks.c", "linux/negative.c", "linux/aperture.c", "linux/bloom.c", "linux/compute.c", "linux/rows.c", "linux/receipt.c", "linux/project_os.c", "linux/stamp/compiler.c", "linux/stamp/record.c", "linux/stamp/volume.c",
