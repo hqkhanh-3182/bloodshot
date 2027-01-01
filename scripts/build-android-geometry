@@ -20,13 +20,15 @@ compiler="${BLOOD_BIN:-blood}"
 build_dir=target/android
 mkdir -p "$build_dir"
 
-"$compiler" build bloodshot.geometry.android_triangle_count \
+"$compiler" build bloodshot.geometry \
     --target android-arm64 --emit cdylib \
     --emit-header "$build_dir/bloodshot_geometry.h" \
     -o "$build_dir/libbloodshot_geometry.so"
-"$BLOOD_CC" -std=c23 -Wall -Wextra -Werror -shared -Wl,--no-undefined \
+"$BLOOD_CC" -std=c23 -O2 -Wall -Wextra -Werror -shared -Wl,--no-undefined \
     -Wl,-soname,libbloodshot_android.so \
-    -I"$build_dir" -L"$build_dir" src/android/geometry_jni.c -lbloodshot_geometry \
+    -I"$build_dir" -L"$build_dir" src/android/geometry_jni.c \
+    src/android/viewport_jni.c src/android/trace_backend.c src/linux/rows.c \
+    src/linux/trace/*.c src/linux/trace/fire/*.c -lbloodshot_geometry -lm -llog \
     -o "$build_dir/libbloodshot_android.so"
 
 cp "$build_dir/libbloodshot_geometry.so" "$build_dir/libbloodshot_android.so" "$destination/"

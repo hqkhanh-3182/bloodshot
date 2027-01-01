@@ -22,3 +22,5 @@ struct Maps {
   Image *images;
   Dome dome;
 };
+
+void pt_drop_maps(Maps *maps);

@@ -4,15 +4,17 @@
 // precision through the whole pyramid.
 #include "maps.h"
 #include "../../gpu/pathtrace_map_abi.h"
+#ifndef __ANDROID__
 #include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
 #include <png.h>
+#endif
 static void drop(Mips *p) {
   for (unsigned j=0;j<p->levels;j++)
     free(p->pixels[j]);
   *p=(Mips){0};
 }
-static void dispose(Maps *m) {
+void pt_drop_maps(Maps *m) {
   if (!m) return;
   for (unsigned i=0;i<m->used;i++)
     for (int k=0;k<2;k++) {
@@ -68,7 +70,7 @@ const char *pt_maps(Maps **slot,const uint32_t *p,uint32_t n) {
   if (n) {
     m->bytes=malloc(4ull*n);
     m->images=calloc(count,sizeof(Image));
-    if (!m->bytes || !m->images) { dispose(m); return "Scene3D image bank allocation failed"; }
+    if (!m->bytes || !m->images) { pt_drop_maps(m); return "Scene3D image bank allocation failed"; }
     memcpy(m->bytes,p,4ull*n);
     for (uint64_t i=0;i<n;) {
       m->images[m->used++].record=m->bytes+i;
@@ -86,11 +88,16 @@ const char *pt_maps(Maps **slot,const uint32_t *p,uint32_t n) {
   }
   m->n=n;
   m->version=old ? old->version+1 : 1;
-  dispose(old);
+  pt_drop_maps(old);
   *slot=m;
   return NULL;
 }
 static uint32_t *decode_view(const uint8_t *data,int len,unsigned *w,unsigned *h) {
+#ifdef __ANDROID__
+  // The editor submits material factors with no encoded texture maps.
+  (void)data; (void)len; (void)w; (void)h;
+  return NULL;
+#else
   if (len>=8 && !png_sig_cmp(data,0,8)) {
     png_image img={.version=PNG_IMAGE_VERSION};
     if (!png_image_begin_read_from_memory(&img,data,len)) return NULL;
@@ -132,6 +139,7 @@ done:
   av_packet_free(&p);
   avcodec_free_context(&ctx);
   return (uint32_t *)dst[0];
+#endif
 }
 // Match the *normalised* extent at every level, including the last cell.
 // For n=2m-1 and i in [0,m), the footprint starts at 2i-i/m, so the

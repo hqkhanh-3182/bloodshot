@@ -15,3 +15,44 @@ pub fn android_triangle_count(data: [u8]) -> i32 {
     if triangles > 2147483647u64 { return -1 }
     triangles.to_i32()
 }
+
+/// Fill the CPU tracer's existing scene ABI for the editor's untextured GLB.
+@export("bs_android_scene")
+pub fn android_scene(data: [u8], camera: [f32], mut vertices: [f32], mut indices: [u32],
+    mut spans: [u32], mut packet: [f32], mut lengths: [u32]) -> i32 {
+    if camera.len() != 5 || lengths.len() != 4 { return -1 }
+    let geometry = bloodshot.Geometry3D {}
+    let instances = try { geometry.glb_scene(data)? } catch {
+        bloodshot.Error { .. } => { return -1 }
+    }
+    if instances.len() == 0 || geometry.maps.len() != 0 { return -1 }
+    if geometry.vertices.len() > vertices.len() || geometry.indices.len() > indices.len() ||
+        geometry.spans.len() > spans.len() { return -1 }
+
+    let scene = bloodshot.Scene3D {}
+    let lens = bloodshot.Camera3D {
+        eye: bloodshot.v3(camera[0], camera[1], camera[2])
+        target: bloodshot.v3(0.0, 0.0, 0.0)
+        fov_y_deg: camera[3]
+        focus_distance: 5.0
+    }
+    scene.begin(lens, bloodshot.Trace3D {
+        spp: camera[4].to_u32(), bounces: 2u32, denoise_passes: 1u32
+        environment: bloodshot.v3(0.55, 0.55, 0.55)
+        zenith: bloodshot.v3(0.8, 0.8, 0.8)
+    })
+    for i in 0..instances.len() {
+        let draw = instances[i]
+        scene.instance(draw.part.mesh, draw.world, draw.part.material.clone())
+    }
+    if scene.params.len() > packet.len() { return -1 }
+    for i in 0..geometry.vertices.len() { vertices[i] = geometry.vertices[i] }
+    for i in 0..geometry.indices.len() { indices[i] = geometry.indices[i] }
+    for i in 0..geometry.spans.len() { spans[i] = geometry.spans[i] }
+    for i in 0..scene.params.len() { packet[i] = scene.params[i] }
+    lengths[0] = geometry.vertices.len().to_u32()
+    lengths[1] = geometry.indices.len().to_u32()
+    lengths[2] = geometry.spans.len().to_u32()
+    lengths[3] = scene.params.len().to_u32()
+    0
+}
