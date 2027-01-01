@@ -47,8 +47,18 @@ static void device(WGPURequestDeviceStatus st,WGPUDevice d,WGPUStringView msg,vo
 static void uncaptured(WGPUDevice const *,WGPUErrorType,WGPUStringView m,void *,void *) {
   fprintf(stderr,"wgpu compute: %.*s\n",(int)m.length,m.data ? m.data : "");
 }
+static _Thread_local Compute g;
+
+#ifdef __ANDROID__
+void bs_compute_close(void) {
+  if (g.queue) wgpuQueueRelease(g.queue);
+  if (g.device) wgpuDeviceRelease(g.device);
+  if (g.instance) wgpuInstanceRelease(g.instance);
+  g=(Compute){0};
+}
+#endif
+
 Compute *bs_compute(void) {
-  static _Thread_local Compute g;
   if (g.device) { g.error[0]=0; return &g; }
   if (g.error[0]) return &g;
   WGPUInstanceDescriptor desc=WGPU_INSTANCE_DESCRIPTOR_INIT;

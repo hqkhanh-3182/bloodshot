@@ -19,16 +19,32 @@ export BLOOD_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host/bin/aarch64-li
 compiler="${BLOOD_BIN:-blood}"
 build_dir=target/android
 mkdir -p "$build_dir"
+wgpu_dir="$build_dir/wgpu"
+wgpu_zip="$wgpu_dir/wgpu-android-aarch64-release.zip"
+wgpu_sha=721741f1b05a20c1738166bedf7a5efb2ba4b382da689526d3fc33de22bdd573
+mkdir -p "$wgpu_dir"
+if [[ ! -f "$wgpu_zip" ]]; then
+    curl --fail --location --retry 2 \
+        https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-android-aarch64-release.zip \
+        -o "$wgpu_zip.tmp"
+    mv "$wgpu_zip.tmp" "$wgpu_zip"
+fi
+printf '%s  %s\n' "$wgpu_sha" "$wgpu_zip" | shasum -a 256 -c
+unzip -oq "$wgpu_zip" -d "$wgpu_dir"
 
 "$compiler" build bloodshot.geometry \
     --target android-arm64 --emit cdylib \
     --emit-header "$build_dir/bloodshot_geometry.h" \
     -o "$build_dir/libbloodshot_geometry.so"
-"$BLOOD_CC" -std=c23 -O2 -Wall -Wextra -Werror -shared -Wl,--no-undefined \
+test_software=0
+if [[ "${BLOODSHOT_TEST_SOFTWARE_VULKAN:-0}" == 1 ]]; then test_software=1; fi
+"$BLOOD_CC" "-DBS_ANDROID_TEST_SOFTWARE_VULKAN=$test_software" -std=c23 -O2 -Wall -Wextra -Werror -shared -Wl,--no-undefined \
     -Wl,-soname,libbloodshot_android.so \
-    -I"$build_dir" -L"$build_dir" src/android/geometry_jni.c \
-    src/android/viewport_jni.c src/android/trace_backend.c src/linux/rows.c \
-    src/linux/trace/*.c src/linux/trace/fire/*.c -lbloodshot_geometry -lm -llog \
+    -I"$build_dir" -I"$wgpu_dir/include" -L"$build_dir" -L"$wgpu_dir/lib" src/android/geometry_jni.c \
+    src/android/viewport_jni.c src/android/texture_decode.c src/linux/compute.c src/linux/rows.c \
+    src/linux/trace/*.c src/linux/trace/fire/*.c src/linux/trace/gpu/*.c -lbloodshot_geometry -lwgpu_native -lm -llog \
     -o "$build_dir/libbloodshot_android.so"
 
 cp "$build_dir/libbloodshot_geometry.so" "$build_dir/libbloodshot_android.so" "$destination/"
+
+cp "$wgpu_dir/lib/libwgpu_native.so" "$destination/"

@@ -102,6 +102,9 @@ V pt_film(const Material *m,float cosine);
 void pt_init_ggx(void);
 const void *pt_energy(size_t *n);
 const char *pt_gpu(Scene *s,Exposure *e,bool *active);
+#ifdef __ANDROID__
+void pt_drop_preview_device(Scene *s);
+#endif
 Lobes pt_finish(const Material *m,const Surface *s,V view);
 Response pt_eval(const Lobes *l,V dir);
 V pt_scatter(const Lobes *l,float a,float b,float z);

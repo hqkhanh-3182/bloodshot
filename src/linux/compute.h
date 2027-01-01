@@ -31,6 +31,9 @@ typedef struct {
 #define BS_STORAGE_LIMIT (128ull << 20)
 #pragma GCC visibility push(hidden)
 Compute *bs_compute(void);
+#ifdef __ANDROID__
+void bs_compute_close(void);
+#endif
 WGPUComputePipeline bs_pipeline(Compute *gpu,const WGPUShaderModuleDescriptor *md,const char *entry);
 WGPUComputePipeline bs_wgsl(Compute *gpu,const char *source,const char *entry);
 void bs_release(Storage *buf);

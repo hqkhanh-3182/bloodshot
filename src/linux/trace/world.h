@@ -123,6 +123,9 @@ typedef struct {
   uint32_t stride;
   unsigned control;
   bool stellar;
+#ifdef __ANDROID__
+  unsigned preview_backend;
+#endif
   struct TraceBuffers *device;
   struct History *history;
   struct Fire *fire;

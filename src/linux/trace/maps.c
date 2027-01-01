@@ -4,7 +4,9 @@
 // precision through the whole pyramid.
 #include "maps.h"
 #include "../../gpu/pathtrace_map_abi.h"
-#ifndef __ANDROID__
+#ifdef __ANDROID__
+#include "../../android/texture_decode.h"
+#else
 #include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
 #include <png.h>
@@ -94,9 +96,7 @@ const char *pt_maps(Maps **slot,const uint32_t *p,uint32_t n) {
 }
 static uint32_t *decode_view(const uint8_t *data,int len,unsigned *w,unsigned *h) {
 #ifdef __ANDROID__
-  // The editor submits material factors with no encoded texture maps.
-  (void)data; (void)len; (void)w; (void)h;
-  return NULL;
+  return bs_android_decode_image(data,len,w,h);
 #else
   if (len>=8 && !png_sig_cmp(data,0,8)) {
     png_image img={.version=PNG_IMAGE_VERSION};

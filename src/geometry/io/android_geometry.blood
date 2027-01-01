@@ -16,16 +16,16 @@ pub fn android_triangle_count(data: [u8]) -> i32 {
     triangles.to_i32()
 }
 
-/// Fill the CPU tracer's existing scene ABI for the editor's untextured GLB.
+/// Fill the CPU tracer's existing scene ABI for the editor GLB.
 @export("bs_android_scene")
 pub fn android_scene(data: [u8], camera: [f32], mut vertices: [f32], mut indices: [u32],
-    mut spans: [u32], mut packet: [f32], mut lengths: [u32]) -> i32 {
-    if camera.len() != 5 || lengths.len() != 4 { return -1 }
+    mut spans: [u32], mut maps: [u32], mut packet: [f32], mut lengths: [u32]) -> i32 {
+    if camera.len() != 5 || lengths.len() != 5 { return -1 }
     let geometry = bloodshot.Geometry3D {}
     let instances = try { geometry.glb_scene(data)? } catch {
         bloodshot.Error { .. } => { return -1 }
     }
-    if instances.len() == 0 || geometry.maps.len() != 0 { return -1 }
+    if instances.len() == 0 || geometry.maps.len() > maps.len() { return -1 }
     if geometry.vertices.len() > vertices.len() || geometry.indices.len() > indices.len() ||
         geometry.spans.len() > spans.len() { return -1 }
 
@@ -50,9 +50,11 @@ pub fn android_scene(data: [u8], camera: [f32], mut vertices: [f32], mut indices
     for i in 0..geometry.indices.len() { indices[i] = geometry.indices[i] }
     for i in 0..geometry.spans.len() { spans[i] = geometry.spans[i] }
     for i in 0..scene.params.len() { packet[i] = scene.params[i] }
+    for i in 0..geometry.maps.len() { maps[i] = geometry.maps[i] }
     lengths[0] = geometry.vertices.len().to_u32()
     lengths[1] = geometry.indices.len().to_u32()
     lengths[2] = geometry.spans.len().to_u32()
     lengths[3] = scene.params.len().to_u32()
+    lengths[4] = geometry.maps.len().to_u32()
     0
 }

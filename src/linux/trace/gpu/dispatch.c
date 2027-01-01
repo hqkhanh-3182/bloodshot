@@ -3,6 +3,9 @@
 #include "packet.h"
 #include <pthread.h>
 #include <stdio.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 
 static const char tables[]={
 #embed "tables.wgsl.inc"
@@ -335,6 +338,10 @@ const char *pt_gpu(Scene *s,Exposure *e,bool *active) {
   if (mode && !strcmp(mode,"cpu")) return NULL;
   bool force=mode && !strcmp(mode,"wgpu");
   if (mode && !force && strcmp(mode,"auto")) return "BLOODSHOT_TRACE must be auto, cpu or wgpu";
+#ifdef __ANDROID__
+  static _Thread_local bool failed;
+  if (failed && !force) return NULL;
+#endif
   unsigned key=capability(e);
   Layout layout;
   const char *err=pt_layout(e,&layout);
@@ -343,7 +350,18 @@ const char *pt_gpu(Scene *s,Exposure *e,bool *active) {
     return force ? err : NULL;
   }
   Compute *g=bs_compute();
-  if (!g->device || g->software) {
+#ifdef __ANDROID__
+  static _Thread_local bool reported;
+  if (!reported) {
+    __android_log_print(ANDROID_LOG_INFO,"Bloodshot","Vulkan adapter: %s",g->device ? g->adapter : g->error);
+    reported=true;
+  }
+#endif
+  bool skip_software=g->software;
+#if defined(__ANDROID__) && BS_ANDROID_TEST_SOFTWARE_VULKAN
+  skip_software=false;
+#endif
+  if (!g->device || skip_software) {
     if (!force) return NULL;
     if (!g->device) return g->error;
   }
@@ -352,9 +370,40 @@ const char *pt_gpu(Scene *s,Exposure *e,bool *active) {
   if (layout.paged) key|=Paged;
   err=trace(g,s->device,key,e,&layout);
   *active=!err;
+#ifdef __ANDROID__
+  s->preview_backend=*active ? (g->software ? 2u : 1u) : 0u;
+  if (err && !force) {
+    __android_log_print(ANDROID_LOG_WARN,"Bloodshot","CPU fallback: %s%s%s",err,
+                        g->error[0] ? ": " : "",g->error);
+    failed=true;
+    return NULL;
+  }
+#endif
   if (err && g->error[0]) {
     fprintf(stderr,"%s: %s\n",err,g->error);
     return g->error;
   }
   return err;
 }
+
+#ifdef __ANDROID__
+void pt_drop_preview_device(Scene *s) {
+  TraceBuffers *b=s->device;
+  if (!b) return;
+  Storage *buffers[]={&b->batch,&b->objects,&b->result,&b->read,&b->aux};
+  for (size_t i=0;i<sizeof(buffers)/sizeof(*buffers);i++) bs_release(buffers[i]);
+  Table *tables[]={&b->nodes,&b->indices,&b->vertices,&b->atlas};
+  for (size_t i=0;i<sizeof(tables)/sizeof(*tables);i++) {
+    Table *t=tables[i];
+    bs_release(&t->buffer);
+    if (t->view) wgpuTextureViewRelease(t->view);
+    if (t->texture) wgpuTextureRelease(t->texture);
+  }
+  if (b->volume.sampler) wgpuSamplerRelease(b->volume.sampler);
+  if (b->volume.view) wgpuTextureViewRelease(b->volume.view);
+  if (b->volume.texture) wgpuTextureRelease(b->volume.texture);
+  free(b->roots);
+  free(b);
+  s->device=NULL;
+}
+#endif

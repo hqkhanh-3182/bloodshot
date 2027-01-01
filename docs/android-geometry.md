@@ -1,6 +1,10 @@
 # Android runtime
 
-The Android runtime builds Bloodshot 0.1.1's GLB loader and Linux CPU path tracer as Android shared libraries. The editor converts its current mesh to GLB in memory. Bloodshot loads the scene, packs the camera and draw records, then traces a frame on a worker thread. The JNI adapter converts the linear RGB result to sRGB pixels. Android draws those pixels and overlays editing controls.
+The Android runtime builds Bloodshot 0.1.1's GLB loader and shared path tracer as Android libraries. The editor packs its mesh and face textures into GLB in memory. Bloodshot loads the scene and traces it on a worker thread. Android displays the sRGB frame and draws editing overlays.
+
+The viewport selects the existing Bloodshot WGSL backend through wgpu-native and Vulkan when a hardware adapter is available and accepts the scene. It falls back to the existing CPU tracer for software-only or unavailable adapters and GPU dispatch errors. The editor title identifies the backend that produced the displayed frame.
+
+The app supports opaque base-color images with per-face UVs and color tint. It imports images through the Android file picker, scales them to at most 128 pixels per side, and embeds them as PNG in GLB. The runtime decodes embedded PNG and JPEG using Android BitmapFactory before the existing Bloodshot mip and atlas stages. The viewport caps input and frame sizes for small editable meshes.
 
 ## Build
 
@@ -11,8 +15,6 @@ ANDROID_NDK_HOME=/path/to/ndk/29.0.14206865 \
   ./scripts/build-android-geometry /path/to/app/src/main/jniLibs/arm64-v8a
 ```
 
-The script outputs `libbloodshot_geometry.so` and `libbloodshot_android.so`. The target is ARM64, Android API 28 or later. Android Studio packages these libraries from the app's `jniLibs` directory.
+The script verifies the pinned [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1) archive and copies `libbloodshot_geometry.so`, `libbloodshot_android.so`, and `libwgpu_native.so`. The ABI is ARM64 and the minimum version is Android API 28. Android Studio packages these libraries from the app's `jniLibs` directory.
 
-## Viewport scope
-
-The preview uses the CPU backend for the editor's small, untextured meshes and PBR material colors. The editor submits lower resolution and fewer samples during gestures, and a higher quality request when the gesture ends. The worker renders the latest requested camera and mesh after its current frame finishes. The adapter rejects encoded textures and caps input and frame sizes. GPU rendering and the desktop film, video and audio hosts are outside this port.
+For shader testing on a software-Vulkan emulator, rebuild with `BLOODSHOT_TEST_SOFTWARE_VULKAN=1`. This enables the software Vulkan adapter for diagnostics and labels it separately. Leave the flag unset for the normal CPU fallback policy. Software Vulkan checks verify dispatch and image output, but do not measure hardware acceleration.
