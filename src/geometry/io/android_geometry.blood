@@ -37,7 +37,7 @@ pub fn android_scene(data: [u8], camera: [f32], mut vertices: [f32], mut indices
         focus_distance: 5.0
     }
     scene.begin(lens, bloodshot.Trace3D {
-        spp: camera[4].to_u32(), bounces: 2u32, denoise_passes: 1u32
+        spp: camera[4].to_u32(), bounces: 1u32, firefly_limit: 0.0
         environment: bloodshot.v3(0.55, 0.55, 0.55)
         zenith: bloodshot.v3(0.8, 0.8, 0.8)
     })

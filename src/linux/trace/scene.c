@@ -381,7 +381,10 @@ const char *pt_prepare(Scene *s,Input in,const Patch *pose,unsigned control) {
   const float *p=in.p;
   if (!p || in.np<CameraWords+DrawWords || in.np>UINT32_MAX || !integer(p[BS_CAM_HISTORY_EXTRA],0,PriorLimit) ||
       !all_finite(p,in.np)) return "invalid or non-finite Scene3D exposure packet";
-  if (control && ((control&~(White|Wide|Generic)) || p[BS_CAM_HISTORY_COUNT])) return "controls need a spatial Scene3D packet";
+  if (control && ((control&~(White|Wide|Generic|Viewport)) || p[BS_CAM_HISTORY_COUNT])) return "controls need a spatial Scene3D packet";
+  if ((control&Viewport) && (control!=Viewport || p[BS_CAM_DENOISE_PASSES] ||
+      (p[BS_CAM_SPP]!=1 && p[BS_CAM_SPP]!=4)))
+    return "viewport needs one or four fixed samples without denoising";
   unsigned records=1+(unsigned)p[BS_CAM_HISTORY_EXTRA];
   unsigned stride=in.np/records;
   if (in.np%records || stride<CameraWords+DrawWords || (stride-CameraWords)%DrawWords)

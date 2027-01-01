@@ -430,10 +430,42 @@ static inline __attribute__((always_inline)) void pixels(void *ptr,unsigned y,bo
 }
 static void direct_row(void *ptr,unsigned y) { pixels(ptr,y,true); }
 static void row(void *ptr,unsigned y) { pixels(ptr,y,false); }
+// Stable studio lighting and fixed pixel coverage for the interactive editor.
+static void viewport_row(void *ptr,unsigned y) {
+  const Exposure *e=ptr;
+  const World *w=e->world;
+  const Lens l=e->lens;
+  const Axes frame={l.right,l.up,l.fwd};
+  const V key=unit(-.35f*l.right+.65f*l.up-l.fwd);
+  const unsigned count=(unsigned)w->c[BS_CAM_SPP];
+  for (unsigned x=0;x<e->width;x++) {
+    size_t pixel=(size_t)y*e->width+x;
+    V sum=rgb(0);
+    for (unsigned s=0;s<count;s++) {
+      float ox=count==1 ? .5f : .25f+.5f*(s%2);
+      float oy=count==1 ? .5f : .25f+.5f*(s/2);
+      Ray r={l.eye,unit(axis_ray(l,x+ox,y+oy,e->width,e->height))};
+      Hit hit=pt_hit(w,r,0,Primary,0,FLT_MAX);
+      if (!found(hit)) {
+        sum+=pt_escaped(w,r.d,0,e->backdrop ? e->backdrop+4*pixel : NULL);
+        continue;
+      }
+      Surface surface=pt_surface(w,hit,r,0,2*l.slope*hit.t/e->height,frame,true,false);
+      float shade=.44f+.56f*sat(dot(surface.frame.z,key));
+      sum+=surface.base*shade+surface.emission;
+    }
+    sum*=w->c[BS_CAM_EXPOSURE]/count;
+    e->output[pixel]=(V4){sum.x,sum.y,sum.z,0};
+  }
+}
 const char *pt_raw(Scene *s,Exposure *e) {
   bool dispatched=false;
   const char *err=pt_gpu(s,e,&dispatched);
   if (!err && !dispatched) {
+    if (e->control&Viewport) {
+      bs_rows(e->height,viewport_row,e);
+      return NULL;
+    }
     if (!(e->control&Generic)) pt_specialize(e->world);
     err=pt_bake(e);
     if (!err) err=pt_seed_di(e);

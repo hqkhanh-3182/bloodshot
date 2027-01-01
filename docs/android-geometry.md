@@ -18,3 +18,5 @@ ANDROID_NDK_HOME=/path/to/ndk/29.0.14206865 \
 The script verifies the pinned [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1) archive and copies `libbloodshot_geometry.so`, `libbloodshot_android.so`, and `libwgpu_native.so`. The ABI is ARM64 and the minimum version is Android API 28. Android Studio packages these libraries from the app's `jniLibs` directory.
 
 For shader testing on a software-Vulkan emulator, rebuild with `BLOODSHOT_TEST_SOFTWARE_VULKAN=1`. This enables the software Vulkan adapter for diagnostics and labels it separately. Leave the flag unset for the normal CPU fallback policy. Software Vulkan checks verify dispatch and image output, but do not measure hardware acceleration.
+
+The editing viewport uses deterministic primary rays and fixed studio lighting on both backends. It renders at up to 1080 pixels on the long side during gestures and at rest. While dragging, it samples each pixel at its center. After release, it uses a fixed four-position pattern for edge antialiasing.

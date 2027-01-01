@@ -390,6 +390,23 @@ fn budget(p:vec2u)->u32 {
     }
     return cap;
 }
+// Match the fixed sampling pattern and light used by the CPU viewport.
+fn viewportSample(l:Lens,p:vec2u,index:u32,count:u32)->Sample {
+    let offset=select(vec2f(.25)+.5*vec2f(f32(index%2u),f32(index/2u)),vec2f(.5),count==1u);
+    let uv=((vec2f(p)+offset)*2.-vec2f(cam.size))*vec2f(1,-1)*l.slope/f32(cam.size.y);
+    let r=Ray(l.eye,unit(l.axes*vec3f(uv,1.)));
+    let hit=traverse(r,0.,1u,0.,far);
+    if(hit.id==none) {
+        var back=none;
+        if(cam.backdrop!=none) {back=cam.backdrop+(p.y-cam.origin)*cam.size.x+p.x;}
+        return Sample(escape(r.d,0.,back),none,vec4f(0,0,0,60000),vec4f(1,1,1,-1),0.,0.);
+    }
+    let s=surface(hit,r,0.,2.*l.slope*hit.t/f32(cam.size.y),l.axes,true,false);
+    let key=unit(l.axes*vec3f(-.35,.65,-1.));
+    let shade=.44+.56*saturate(dot(s.axes[2],key));
+    return Sample(s.base*shade+s.emission,hit.id,vec4f(s.axes[2],hit.t),vec4f(s.base,s.rough),0.,0.);
+}
+
 @compute @workgroup_size(8,8)
 fn trace(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_index) lane:u32) {
     // Keep groups of eight lanes within 4 x 2 regions, even along
@@ -411,7 +428,9 @@ fn trace(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_index) lan
     for(var j=cam.first;j<min(cam.end,pixel.samples);j++) {
         let n=Net(seed,j);
         let t=draw(n,select(2u,4u,cam.sky.w>0. || cam.shutter.x>0.));
-        let s=path(lens(t),p,n,t,pixel.samples);
+        var s:Sample;
+        if((cam.mode&16u)!=0u) {s=viewportSample(lens(0.),p,j,pixel.samples);}
+        else {s=path(lens(t),p,n,t,pixel.samples);}
         if(j==0u || pixel.id==paneImage) {
             pixel.normalZ=s.normalZ;
             pixel.tintRough=s.tintRough;

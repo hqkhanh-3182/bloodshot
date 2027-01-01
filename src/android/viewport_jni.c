@@ -8,7 +8,7 @@
 #include "bloodshot_geometry.h"
 #include "texture_decode.h"
 
-enum { MaxVertices = 4096, MaxDraws = 64, MaxSide = 512, CameraArgs = 5, MaxBytes = 1024 * 1024 };
+enum { MaxVertices = 4096, MaxDraws = 64, MaxSide = 1080, CameraArgs = 5, MaxBytes = 1024 * 1024 };
 typedef struct {
   float vertices[MaxVertices * 8];
   uint32_t indices[MaxVertices * 3];
@@ -52,7 +52,7 @@ Java_com_buider3d_BloodshotRuntime_render(JNIEnv *env, jobject receiver, jbyteAr
   (*env)->GetFloatArrayRegion(env, camera, 0, CameraArgs, args);
   for (size_t i = 0; i < CameraArgs; ++i)
     if (!isfinite(args[i])) return NULL;
-  if (args[3] <= 0.f || args[3] >= 170.f || args[4] < 1.f || args[4] > 8.f) return NULL;
+  if (args[3] <= 0.f || args[3] >= 170.f || (args[4] != 1.f && args[4] != 4.f)) return NULL;
 
   Preview *preview = malloc(sizeof(*preview));
   jbyte *bytes = (*env)->GetByteArrayElements(env, glb, NULL);
@@ -74,7 +74,7 @@ Java_com_buider3d_BloodshotRuntime_render(JNIEnv *env, jobject receiver, jbyteAr
                  used[0], used[1], used[2], used[4], used[3]};
   jclass runtime = (*env)->GetObjectClass(env, receiver);
   bs_android_texture_decoder(env, runtime);
-  const char *error = pt_prepare(scene, input, NULL, 0);
+  const char *error = pt_prepare(scene, input, NULL, Viewport);
   bs_android_texture_decoder(NULL, NULL);
   if (runtime) (*env)->DeleteLocalRef(env, runtime);
   free(preview);
